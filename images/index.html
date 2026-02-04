@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Cloud Image Notepad</title>
+  <style>
+    body { font-family: Arial; padding: 20px; }
+    img { width: 150px; margin: 10px; }
+    #status { margin-top: 10px; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+<h2>Cloud Image Notepad (GitHub)</h2>
+
+<input type="file" id="imageInput" accept="image/*">
+<button onclick="addImage()">Add Image</button>
+<button onclick="loadImages()">Refresh List</button>
+
+<div id="status"></div>
+<hr>
+<div id="imageList"></div>
+
+<script>
+const GITHUB_TOKEN = "PASTE_YOUR_TOKEN_HERE";
+const OWNER = "luckyrey";
+const REPO = "cloud-image-notepad";
+const FOLDER = "images";
+
+async function loadImages() {
+  document.getElementById("status").innerText = "Loading images...";
+  try {
+    const res = await fetch(
+      `https://api.github.com/repos/${OWNER}/${REPO}/contents/${FOLDER}`,
+      {
+        headers: {
+          Authorization: `token ${GITHUB_TOKEN}`
+        }
+      }
+    );
+
+    if (!res.ok) throw new Error("Failed to load images");
+
+    const files = await res.json();
+    const container = document.getElementById("imageList");
+    container.innerHTML = "";
+
+    files.forEach(file => {
+      if (file.type === "file") {
+        const img = document.createElement("img");
+        img.src = file.download_url;
+        container.appendChild(img);
+      }
+    });
+
+    document.getElementById("status").innerText = "Images loaded successfully ✅";
+  } catch (err) {
+    document.getElementById("status").innerText = "Error loading images ❌";
+  }
+}
+
+async function addImage() {
+  const fileInput = document.getElementById("imageInput");
+  const file = fileInput.files[0];
+
+  if (!file) {
+    alert("Please select an image first");
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.readAsDataURL(file);
+
+  reader.onload = async () => {
+    const base64Content = reader.result.split(",")[1];
+    const fileName = file.name;
+
+    document.getElementById("status").innerText = "Uploading image...";
+
+    try {
+      const res = await fetch(
+        `https://api.github.com/repos/${OWNER}/${REPO}/contents/${FOLDER}/${fileName}`,
+        {
+          method: "PUT",
+          headers: {
+            Authorization: `token ${GITHUB_TOKEN}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            message: "Add image",
+            content: base64Content
+          })
+        }
+      );
+
+      if (!res.ok) throw new Error("Upload failed");
+
+      document.getElementById("status").innerText = "Image uploaded successfully ✅";
+      loadImages();
+    } catch (err) {
+      document.getElementById("status").innerText = "Upload failed ❌";
+    }
+  };
+}
+
+loadImages();
+</script>
+
+</body>
+</html>
